@@ -1,0 +1,122 @@
+
+const express = require("express");
+const axios = require("axios");
+const morgan = require("morgan");
+
+const app = express();
+const PORT = 3000; // ✅ Add this line to fix the error
+
+// ⚠️ Replace this with an environment variable in production
+const API_KEY = "866e44cef046c163951de6c314c741a9";
+
+app.use(morgan("dev"));
+
+const CURRENT_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather";
+const FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast";
+
+// Root
+app.get("/", (req, res) => {
+  res.send("Welcome to Tiny Weather API server");
+});
+
+// ✅ 1. Current Weather: city, temperature, condition
+app.get("/weather/current/:city", async (req, res) => {
+  const city = req.params.city;
+
+  try {
+    const response = await axios.get(CURRENT_WEATHER_URL, {
+      params: {
+        q: city,
+        appid: API_KEY,
+        units: "metric",
+      },
+    });
+
+    const data = response.data;
+
+    res.json({
+      city: data.name,
+      temperature: `${data.main.temp} °C`,
+      condition: data.weather[0].description,
+    });
+
+  } catch (error) {
+    console.error("Current weather error:", error.message);
+    res.status(404).json({ error: "City not found or API error" });
+  }
+});
+
+// ✅ 2. Daily Forecast: city, date, temperature, condition
+app.get("/weather/forecast/:city", async (req, res) => {
+  const city = req.params.city;
+
+  try {
+    const response = await axios.get(FORECAST_URL, {
+      params: {
+        q: city,
+        appid: API_KEY,
+        units: "metric",
+      },
+    });
+
+    const data = response.data;
+
+    const dailyForecast = {};
+
+    data.list.forEach((item) => {
+      const date = item.dt_txt.split(" ")[0];
+
+      if (!dailyForecast[date] || item.dt_txt.includes("12:00:00")) {
+        dailyForecast[date] = {
+          date,
+          temperature: `${item.main.temp} °C`,
+          condition: item.weather[0].description,
+        };
+      }
+    });
+
+    const forecastArray = Object.values(dailyForecast);
+
+    res.json({
+      city: data.city.name,
+      forecast: forecastArray,
+    });
+
+  } catch (error) {
+    console.error("Forecast error:", error.message);
+    res.status(404).json({ error: "City not found or API error" });
+  }
+});
+
+// ✅ 3. Coordinates only: city, lat, lon
+app.get("/weather/coordinates/:city", async (req, res) => {
+  const city = req.params.city;
+
+  try {
+    const response = await axios.get(CURRENT_WEATHER_URL, {
+      params: {
+        q: city,
+        appid: API_KEY,
+      },
+    });
+
+    const data = response.data;
+
+    res.json({
+      city: data.name,
+      coordinates: {
+        lat: data.coord.lat,
+        lon: data.coord.lon,
+      },
+    });
+
+  } catch (error) {
+    console.error("Coordinates error:", error.message);
+    res.status(404).json({ error: "City not found or API error" });
+  }
+});
+
+// ✅ Start the server
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});
